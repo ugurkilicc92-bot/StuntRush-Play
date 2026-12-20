@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Unity Web Player | Stunt Rush</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<style id="rush-fit">
+html,body{width:100%;height:100%;overflow:hidden;background:#071225;touch-action:none;overscroll-behavior:none}
+body{display:grid;place-items:center}
+#unity-canvas{position:relative!important;display:block;outline:0;width:min(100vw,61dvh)!important;height:100%!important;touch-action:none}
+</style></head>
+  <body style="text-align: center; padding: 0; border: 0; margin: 0;">
+    <canvas id="unity-canvas" width=1080 height=1920 tabindex="-1" style="width: 1080px; height: 1920px; background: #1F1F20"></canvas>
+    <script id="rush-local-perf">// Opt-in local diagnostic. No storage, network requests or persistent settings.
+(() => {
+  if (new URLSearchParams(location.search).get("olcum") !== "1") return;
+  const canvas = document.getElementById("unity-canvas");
+  const api = window.WebGL2RenderingContext?.prototype;
+  if (!canvas || !api) return;
+  let drawn = false, previous = 0, lastUpdate = 0;
+  const times = new Float64Array(240);
+  let index = 0, count = 0;
+  // Count animation-frame buckets containing actual WebGL draws on the game canvas.
+  for (const name of ["drawElements","drawArrays","drawElementsInstanced","drawArraysInstanced"]) {
+    const draw = api[name];
+    api[name] = function () {
+      if (!drawn && this.canvas === canvas) drawn = true;
+      return draw.apply(this, arguments);
+    };
+  }
+  const label = document.createElement("div");
+  label.id = "rush-stats";
+  label.setAttribute("aria-hidden","true");
+  label.style.cssText = "position:fixed;z-index:5;top:12%;left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;color:#a2ffcb;background:rgba(5,14,29,.89);border-radius:8px;padding:4px 8px;font:600 11px/1.2 system-ui;font-variant-numeric:tabular-nums";
+  document.body.appendChild(label);
+  function reset() {
+    index = count = previous = lastUpdate = 0;
+    drawn = false;
+    label.textContent = "Ölçüm hazırlanıyor";
+  }
+  function present(t) {
+    if (drawn && !document.hidden) {
+      if (previous && t > previous) {
+        times[index] = t - previous;
+        index = (index + 1) % times.length;
+        count = Math.min(times.length, count + 1);
+      }
+      if (count >= 10 && t - lastUpdate >= 1000) {
+        const ms = times.slice(0,count).sort();
+        let sum = 0;
+        for (const v of ms) sum += v;
+        label.textContent = Math.round(count * 1000 / sum) + " FPS   ·   P95 " +
+          ms[Math.ceil(count * .95)-1].toFixed(1) + " ms   ·   En uzun " +
+          Math.round(ms[count-1]) + " ms";
+        lastUpdate = t;
+      }
+      previous = t;
+    }
+    drawn = false;
+    requestAnimationFrame(present);
+  }
+  reset();
+  document.addEventListener("visibilitychange",reset);
+  window.addEventListener("resize",reset);
+  requestAnimationFrame(present);
+})();
+</script><script src="Build/Web.loader.js"></script>
+    <script>
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        // Mobile device style: fill the whole browser client area with the game canvas:
+        var meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        document.getElementsByTagName('head')[0].appendChild(meta);
+
+        var canvas = document.querySelector("#unity-canvas");
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
+        canvas.style.position = "fixed";
+
+        document.body.style.textAlign = "left";
+
+      }
+
+      createUnityInstance(document.querySelector("#unity-canvas"), {
+        arguments: [],
+        devicePixelRatio: Math.min(2, Math.max(devicePixelRatio, 1), 860 / Math.min(innerWidth, innerHeight*.61)),
+        dataUrl: "Build/Web.data",
+        frameworkUrl: "Build/Web.framework.js",
+        codeUrl: "Build/Web.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Kordon Studio",
+        productName: "Stunt Rush",
+        productVersion: "1.0",
+        // matchWebGLToCanvasSize: false, // Uncomment this to separately control WebGL canvas render size and DOM element size.
+        // devicePixelRatio: 1, // Uncomment this to override low DPI rendering on high DPI displays.
+      }).then((unityInstance) => {
+      }).catch((message) => {
+        alert(message);
+      });
+    </script>
+  </body>
+</html>
